@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paulo Roberto | Central de Comando - Desenvolvedor Fullstack</title>
+  <!-- Fontes Técnicas estilo HUD Militar -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <style>
+    /* =====================================================================
+       VARIÁVEIS E RESET
+       ===================================================================== */
+    :root {
+      --bg-dark: #060a0f;
+      --panel-bg: rgba(12, 20, 29, 0.85);
+      --panel-border: rgba(0, 216, 255, 0.28);
+      --cyan: #00d8ff;
+      --orange: #ff6b00;
+      --orange-glow: rgba(255, 107, 0, 0.35);
+      --green-online: #10b981;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* =====================================================================
+       FUNDO ANIMADO (GRADE TÁTICA + PARALLAX + FAÍSCAS + SCANLINES)
+       ===================================================================== */
+    .tactical-background {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background: radial-gradient(circle at 65% 25%, #0d1e2c 0%, #070d14 60%, #030508 100%);
+      overflow: hidden;
+    }
+
+    .tactical-grid {
+      position: absolute;
+      inset: -5%;
+      width: 110%;
+      height: 110%;
+      background-image: 
+        linear-gradient(to right, rgba(0, 216, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 216, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(to right, rgba(0, 216, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(0, 216, 255, 0.02) 1px, transparent 1px);
+      background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+      animation: moveGrid 25s linear infinite;
+      transition: transform 0.15s ease-out;
+    }
+
+    @keyframes moveGrid {
+      0% { background-position: 0 0, 0 0, 0 0, 0 0; }
+      100% { background-position: 100px 100px, 100px 100px, 20px 20px, 20px 20px; }
+    }
+
+    .ambient-glow {
+      position: absolute;
+      bottom: -150px;
+      left: 20%;
+      width: 60%;
+      height: 300px;
+      background: radial-gradient(ellipse at center, rgba(255, 107, 0, 0.14) 0%, transparent 70%);
+      filter: blur(40px);
+    }
+
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 2px,
+        rgba(0, 0, 0, 0.22) 3px,
+        rgba(0, 0, 0, 0.22) 4px
+      );
+      opacity: 0.55;
+    }
+
+    #embers-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* =====================================================================
+       LAYOUT PRINCIPAL (CENTRAL DE COMANDO)
+       ===================================================================== */
+    .hud-container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 28px 20px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    /* CABEÇALHO / TOP HUD */
+    .hud-header {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-left: 5px solid var(--orange);
+      padding: 20px 26px;
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+    }
+
+    .operator-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .operator-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .operator-name {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(1.7rem, 3vw, 2.4rem);
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+
+    .status-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      background: rgba(255, 107, 0, 0.14);
+      border: 1px solid rgba(255, 107, 0, 0.45);
+      padding: 6px 14px;
+      margin-top: 4px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.92rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      background-color: var(--green-online);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--green-online);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.25); }
+    }
+
+    .hud-coords {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      text-align: right;
+      border-right: 2px solid var(--cyan);
+      padding-right: 12px;
+    }
+
+    .hud-coords span {
+      display: block;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+
+    /* GRID PRINCIPAL */
+    .hud-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1.45fr;
+      gap: 22px;
+    }
+
+    .right-column {
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .bottom-subgrid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 22px;
+    }
+
+    /* ESTILO PADRÃO DOS PAINÉIS */
+    .tactical-panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      padding: 22px;
+      backdrop-filter: blur(8px);
+      position: relative;
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .tactical-panel:hover {
+      border-color: rgba(0, 216, 255, 0.55);
+      box-shadow: 0 0 22px rgba(0, 216, 255, 0.08);
+    }
+
+    .panel-header {
+      border-bottom: 1px solid rgba(0, 216, 255, 0.2);
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.18rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .panel-subtitle {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--cyan);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    /* DOSSIÊ DO OPERADOR + DOG TAG */
+    .dossier-content {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .dossier-text p {
+      color: var(--text-main);
+      font-size: 0.94rem;
+      margin-bottom: 12px;
+    }
+
+    .education-box {
+      background: rgba(0, 216, 255, 0.06);
+      border-left: 3px solid var(--cyan);
+      padding: 12px 14px;
+      font-size: 0.88rem;
+    }
+
+    .education-box strong {
+      font-family: 'Chakra Petch', sans-serif;
+      color: var(--cyan);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    /* DOG TAG INTERATIVA */
+    .dogtag-wrapper {
+      perspective: 800px;
+      margin-top: 6px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .dogtag {
+      width: 100%;
+      max-width: 310px;
+      background: linear-gradient(135deg, #2b3540 0%, #161d24 50%, #27313b 100%);
+      border: 2px solid #526170;
+      border-radius: 14px;
+      padding: 14px 18px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      color: #cbd5e1;
+      letter-spacing: 1px;
+      position: relative;
+      transition: transform 0.35s ease, border-color 0.35s ease;
+      cursor: default;
+    }
+
+    .dogtag::before {
+      content: "";
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #060a0f;
+      border: 2px solid #64748b;
+    }
+
+    .dogtag:hover {
+      transform: rotateY(-8deg) rotateX(4deg) scale(1.02);
+      border-color: var(--orange);
+    }
+
+    .dogtag-label {
+      color: var(--orange);
+      font-weight: 700;
+      font-size: 0.7rem;
+      margin-bottom: 4px;
+    }
+
+    /* LOADOUT (HABILIDADES) */
+    .loadout-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .loadout-slot {
+      background: rgba(6, 12, 18, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-top: 2px solid var(--cyan);
+      padding: 14px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+    }
+
+    .loadout-slot.primary {
+      border-top-color: var(--orange);
+    }
+
+    .loadout-slot:hover {
+      transform: translateY(-3px);
+      border-color: var(--orange);
+    }
+
+    .slot-type {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .loadout-slot.primary .slot-type {
+      color: var(--orange);
+    }
+
+    .slot-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .tech-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      background: rgba(0, 216, 255, 0.1);
+      border: 1px solid rgba(0, 216, 255, 0.3);
+      color: var(--cyan);
+      padding: 2px 7px;
+    }
+
+    .loadout-slot.primary .badge {
+      background: rgba(255, 107, 0, 0.12);
+      border-color: rgba(255, 107, 0, 0.4);
+      color: #ff9e5e;
+    }
+
+    /* HISTÓRICO OPERACIONAL (EXPERIÊNCIA) */
+    .mission-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .mission-item {
+      background: rgba(6, 12, 18, 0.65);
+      border-left: 3px solid var(--cyan);
+      padding: 12px 14px;
+    }
+
+    .mission-item.current {
+      border-left-color: var(--orange);
+    }
+
+    .mission-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .mission-company {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #ffffff;
+      text-transform: uppercase;
+    }
+
+    .mission-role {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--orange);
+    }
+
+    .mission-desc {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+    }
+
+    .career-note {
+      margin-top: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--cyan);
+      background: rgba(0, 216, 255, 0.05);
+      padding: 8px 10px;
+      border: 1px dashed rgba(0, 216, 255, 0.25);
+    }
+
+    /* CONECTAR VIA RÁDIO (CONTATO & PDF) */
+    .comms-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .comms-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 12px;
+      background: rgba(0, 216, 255, 0.08);
+      border: 1px solid rgba(0, 216, 255, 0.35);
+      color: #ffffff;
+      text-decoration: none;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      transition: all 0.2s ease;
+    }
+
+    .comms-btn:hover {
+      background: rgba(0, 216, 255, 0.22);
+      border-color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 216, 255, 0.3);
+      transform: translateY(-2px);
+    }
+
+    .btn-download-pdf {
+      width: 100%;
+      padding: 13px 16px;
+      background: var(--orange);
+      border: none;
+      color: #060a0f;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      cursor: pointer;
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+      transition: all 0.2s ease;
+    }
+
+    .btn-download-pdf:hover {
+      background: #ff852e;
+      box-shadow: 0 0 18px var(--orange-glow);
+      transform: translateY(-2px);
+    }
+
+    /* =====================================================================
+       RESPONSIVIDADE (CELULAR E TABLET)
+       ===================================================================== */
+    @media (max-width: 960px) {
+      .hud-grid, .bottom-subgrid {
+        grid-template-columns: 1fr;
+      }
+      .hud-coords {
+        text-align: left;
+        border-right: none;
+        border-left: 2px solid var(--cyan);
+        padding-left: 12px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .loadout-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* =====================================================================
+       MODO IMPRESSÃO / PDF LIMPO PARA RECRUTADORES
+       ===================================================================== */
+    @media print {
+      .tactical-background, .btn-download-pdf, .dogtag-wrapper {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        color: #111827 !important;
+      }
+      .hud-container {
+        padding: 0;
+        max-width: 100%;
+      }
+      .hud-header, .tactical-panel, .loadout-slot, .mission-item, .education-box {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: 1px solid #cbd5e1 !important;
+        box-shadow: none !important;
+        clip-path: none !important;
+      }
+      .operator-name, .panel-title, .slot-title, .mission-company, .dossier-text p, .mission-desc {
+        color: #111827 !important;
+      }
+      .operator-tag, .panel-subtitle, .slot-type, .mission-role, .badge {
+        color: #334155 !important;
+        border-color: #94a3b8 !important;
+        background: #f1f5f9 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- FUNDO ANIMADO TÁTICO -->
+  <div class="tactical-background">
+    <div class="tactical-grid" id="tactical-grid"></div>
+    <div class="ambient-glow"></div>
+    <canvas id="embers-canvas"></canvas>
+    <div class="scanlines"></div>
+  </div>
+
+  <!-- INTERFACE PRINCIPAL -->
+  <div class="hud-container">
+
+    <!-- CABEÇALHO HUD -->
+    <header class="hud-header">
+      <div class="operator-title-group">
+        <span class="operator-tag">// REGISTRO DE OPERADOR // PORTFÓLIO INTERATIVO</span>
+        <h1 class="operator-name">PAULO ROBERTO LIMA NEWTON</h1>
+        <div class="status-bar">
+          <span class="pulse-dot"></span>
+          <span>STATUS: DISPONÍVEL PARA MISSÃO // DESENVOLVEDOR FULLSTACK EM FORMAÇÃO</span>
+        </div>
+      </div>
+
+      <div class="hud-coords">
+        <span>BASE DE OPERAÇÕES</span>
+        MACEIÓ - AL, BRASIL<br>
+        MODALIDADE: REMOTO / HÍBRIDO
+      </div>
+    </header>
+
+    <!-- GRID DE CONTEÚDO -->
+    <main class="hud-grid">
+
+      <!-- COLUNA ESQUERDA: DOSSIÊ DO OPERADOR -->
+      <section class="tactical-panel">
+        <div class="panel-header">
+          <h2 class="panel-title">DOSSIÊ DO OPERADOR</h2>
+          <span class="panel-subtitle">SOBRE MIM</span>
+        </div>
+
+        <div class="dossier-content">
+          <div class="dossier-text">
+            <p>
+              Profissional em transição de carreira para a área de desenvolvimento de software, unindo a disciplina, resiliência e capacidade de resolução de problemas adquiridas em operações críticas de atendimento ao estudo focado em programação.
+            </p>
+            <p>
+              Atualmente direciono minha rotina técnica ao ecossistema backend com <strong>PHP e MySQL</strong>, construindo fundamentos sólidos em lógica, estruturas de dados e arquitetura de sistemas para atuar em oportunidades de <strong>Estágio ou Desenvolvedor Júnior</strong>.
+            </p>
+          </div>
+
+          <div class="education-box">
+            <strong>FORMAÇÃO EM ANDAMENTO (EAD)</strong>
+            Desenvolvimento Fullstack — PHP, MySQL, JavaScript, Linguagem C, HTML5, CSS3, Arquitetura de Computadores e Sistemas de Informação.
+          </div>
+
+          <!-- DOG TAG INTERATIVA -->
+          <div class="dogtag-wrapper" title="Passe o mouse para inspecionar">
+            <div class="dogtag">
+              <div class="dogtag-label">ID TÁTICO // DEV-FULLSTACK</div>
+              <div>NOME: PAULO R. L. NEWTON</div>
+              <div>FOCO: BACKEND PHP &amp; MYSQL</div>
+              <div>BASE: MACEIÓ - AL</div>
+              <div>OBJETIVO: ESTÁGIO / DEV JR</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COLUNA DIREITA -->
+      <div class="right-column">
+
+        <!-- ARMAMENTO E EQUIPAMENTO (LOADOUT) -->
+        <section class="tactical-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">ARMAMENTO E EQUIPAMENTO (LOADOUT)</h2>
+            <span class="panel-subtitle">STACK TÉCNICA</span>
+          </div>
+
+          <div class="loadout-grid">
+            <div class="loadout-slot primary">
+              <span class="slot-type">ARMA PRIMÁRIA // FOCO</span>
+              <h3 class="slot-title">Backend &amp; Dados</h3>
+              <div class="tech-badges">
+                <span class="badge">PHP</span>
+                <span class="badge">MySQL</span>
+                <span class="badge">SQL</span>
+              </div>
+            </div>
+
+            <div class="loadout-slot">
+              <span class="slot-type">ARMA SECUNDÁRIA</span>
+              <h3 class="slot-title">Lógica &amp; Sistemas</h3>
+              <div class="tech-badges">
+                <span class="badge">JavaScript</span>
+                <span class="badge">Linguagem C</span>
+                <span class="badge">Algoritmos</span>
+              </div>
+            </div>
+
+            <div class="loadout-slot">
+              <span class="slot-type">EQUIPAMENTO TÁTICO</span>
+              <h3 class="slot-title">Web &amp; Fundamentos</h3>
+              <div class="tech-badges">
+                <span class="badge">HTML5</span>
+                <span class="badge">CSS3</span>
+                <span class="badge">Git / GitHub</span>
+                <span class="badge">Arq. Computadores</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SUBGRID INFERIOR: HISTÓRICO E RÁDIO -->
+        <div class="bottom-subgrid">
+
+          <!-- HISTÓRICO OPERACIONAL -->
+          <section class="tactical-panel">
+            <div class="panel-header">
+              <h2 class="panel-title">HISTÓRICO OPERACIONAL</h2>
+              <span class="panel-subtitle">EXPERIÊNCIA</span>
+            </div>
+
+            <div class="mission-list">
+              <div class="mission-item current">
+                <div class="mission-header">
+                  <span class="mission-company">ENEL (Operação Remota)</span>
+                  <span class="mission-role">N2 Financeiro &amp; N1 Massivo</span>
+                </div>
+                <p class="mission-desc">
+                  Atendimento operacional especializado na tratativa de demandas financeiras complexas (N2) e suporte em cenários de alta demanda (N1), com foco em diagnóstico ágil e cumprimento de metas.
+                </p>
+              </div>
+
+              <div class="mission-item">
+                <div class="mission-header">
+                  <span class="mission-company">CLARO</span>
+                  <span class="mission-role">Operação de Retenção</span>
+                </div>
+                <p class="mission-desc">
+                  Atuação direta na retenção de clientes, negociação estratégica e resolução de conflitos sob pressão.
+                </p>
+              </div>
+            </div>
+
+            <div class="career-note">
+              * Nota: Trajetória profissional consolidada em operações; buscando primeira oportunidade prática na área de TI/Desenvolvimento.
+            </div>
+          </section>
+
+          <!-- CONECTAR VIA RÁDIO -->
+          <section class="tactical-panel">
+            <div class="panel-header">
+              <h2 class="panel-title">CONECTAR VIA RÁDIO</h2>
+              <span class="panel-subtitle">COMMS</span>
+            </div>
+
+            <div class="comms-grid">
+              <!-- SUBSTITUA OS LINKS ABAIXO PELOS SEUS ENDEREÇOS REAIS -->
+              <a href="https://github.com/SkBR-programming" target="_blank" class="comms-btn">GITHUB</a>
+              <a href="https://linkedin.com" target="_blank" class="comms-btn">LINKEDIN</a>
+              <a href="https://wa.me/5582999999999" target="_blank" class="comms-btn">WHATSAPP</a>
+              <a href="mailto:seuemail@exemplo.com" class="comms-btn">E-MAIL</a>
+            </div>
+
+            <button class="btn-download-pdf" onclick="window.print()">
+              BAIXAR DOSSIÊ COMPLETO (PDF)
+            </button>
+          </section>
+
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    // 1. Efeito Parallax na grade de fundo conforme o movimento do mouse
+    const grid = document.getElementById('tactical-grid');
+    document.addEventListener('mousemove', (e) => {
+      const x = (e.clientX / window.innerWidth) - 0.5;
+      const y = (e.clientY / window.innerHeight) - 0.5;
+      grid.style.transform = `translate(${-x * 22}px, ${-y * 22}px)`;
+    });
+
+    // 2. Partículas / Faíscas laranjas estilo Battlefield
+    const canvas = document.getElementById('embers-canvas');
+    const ctx = canvas.getContext('2d');
+    let width, height;
+    let particles = [];
+    const PARTICLE_COUNT = 50;
+
+    function resizeCanvas() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    class Ember {
+      constructor() {
+        this.reset(true);
+      }
+      reset(initial = false) {
+        this.x = Math.random() * width;
+        this.y = initial ? Math.random() * height : height + 10;
+        this.size = Math.random() * 2.3 + 0.6;
+        this.speedY = Math.random() * 0.85 + 0.25;
+        this.speedX = (Math.random() - 0.5) * 0.5;
+        this.opacity = Math.random() * 0.7 + 0.2;
+        this.fadeRate = Math.random() * 0.003 + 0.001;
+        this.color = Math.random() > 0.3 ? '255, 107, 0' : '255, 180, 60';
+      }
+      update() {
+        this.y -= this.speedY;
+        this.x += this.speedX + Math.sin(this.y * 0.02) * 0.25;
+        this.opacity -= this.fadeRate;
+        if (this.y < -10 || this.opacity <= 0) this.reset(false);
+      }
+      draw() {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${this.color}, ${this.opacity})`;
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = `rgba(255, 107, 0, ${this.opacity})`;
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    for (let i = 0; i < PARTICLE_COUNT; i++) particles.push(new Ember());
+
+    function animate() {
+      ctx.clearRect(0, 0, width, height);
+      for (const p of particles) {
+        p.update();
+        p.draw();
+      }
+      requestAnimationFrame(animate);
+    }
+    animate();
+  </script>
+</body>
+</html>
