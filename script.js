@@ -24,6 +24,7 @@ let audioCtx = null;
 let tacticalAudioEnabled = false;
 let ambientTrack = null;
 let sonarTimer = null;
+let radioTransmissionTimer = null;
 const activeAudioVoices = new Set();
 
 function updateAudioToggle() {
@@ -55,7 +56,30 @@ function registerOneShotVoice(source, gain, nodes, startAt, duration) {
   source.stop(voice.endAt);
 }
 
-function playFilteredNoise(duration, cutoff, peak, startAt) {
+function registerRadioSequence(sourceEntries, outputGain, nodes, endAt) {
+  const voice = { sources: sourceEntries, gain: outputGain, nodes, endAt, ended: false };
+  activeAudioVoices.add(voice);
+
+  let remainingSources = sourceEntries.length;
+  const finishSource = entry => {
+    entry.ended = true;
+    remainingSources -= 1;
+    if (remainingSources === 0) {
+      voice.ended = true;
+      activeAudioVoices.delete(voice);
+      nodes.forEach(node => node.disconnect());
+    }
+  };
+
+  sourceEntries.forEach(entry => {
+    entry.ended = false;
+    entry.source.addEventListener('ended', () => finishSource(entry), { once: true });
+    entry.source.start(entry.startAt);
+    entry.source.stop(entry.endAt);
+  });
+}
+
+function playFilteredNoise(duration, filterType, frequency, q, peak, startAt) {
   const frameCount = Math.ceil(audioCtx.sampleRate * duration);
   const noiseBuffer = audioCtx.createBuffer(1, frameCount, audioCtx.sampleRate);
   const samples = noiseBuffer.getChannelData(0);
@@ -68,9 +92,9 @@ function playFilteredNoise(duration, cutoff, peak, startAt) {
   const gain = audioCtx.createGain();
 
   noise.buffer = noiseBuffer;
-  filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(cutoff, startAt);
-  filter.Q.setValueAtTime(0.707, startAt);
+  filter.type = filterType;
+  filter.frequency.setValueAtTime(frequency, startAt);
+  filter.Q.setValueAtTime(q, startAt);
   schedulePulseEnvelope(gain, startAt, duration, peak, 0.005);
 
   noise.connect(filter);
@@ -122,7 +146,116 @@ function playTacticalSound(type) {
   }
 
   playSinePulse(140, 40, 0.045, 0.1, null, 0.003, startAt);
-  playFilteredNoise(0.025, 500, 0.04, startAt);
+  playFilteredNoise(0.025, 'lowpass', 500, 0.707, 0.04, startAt);
+}
+
+function createPinkNoiseBuffer(duration) {
+  const frameCount = Math.max(1, Math.ceil(audioCtx.sampleRate * duration));
+  const buffer = audioCtx.createBuffer(1, frameCount, audioCtx.sampleRate);
+  const samples = buffer.getChannelData(0);
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  let b3 = 0;
+  let b4 = 0;
+  let b5 = 0;
+  let b6 = 0;
+
+  for (let i = 0; i < frameCount; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.99886 * b0 + white * 0.0555179;
+    b1 = 0.99332 * b1 + white * 0.0750759;
+    b2 = 0.969 * b2 + white * 0.153852;
+    b3 = 0.8665 * b3 + white * 0.3104856;
+    b4 = 0.55 * b4 + white * 0.5329522;
+    b5 = -0.7616 * b5 - white * 0.016898;
+    samples[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+    b6 = white * 0.115926;
+  }
+
+  return buffer;
+}
+
+function createRadioProcessingChain(startAt) {
+  const input = audioCtx.createGain();
+  const bandpass = audioCtx.createBiquadFilter();
+  const lowpass = audioCtx.createBiquadFilter();
+  const outputGain = audioCtx.createGain();
+
+  bandpass.type = 'bandpass';
+  bandpass.frequency.setValueAtTime(1100, startAt);
+  bandpass.Q.setValueAtTime(1.8, startAt);
+  lowpass.type = 'lowpass';
+  lowpass.frequency.setValueAtTime(2000, startAt);
+  lowpass.Q.setValueAtTime(0.707, startAt);
+  outputGain.gain.setValueAtTime(1, startAt);
+
+  input.connect(bandpass);
+  bandpass.connect(lowpass);
+  lowpass.connect(outputGain);
+  outputGain.connect(audioCtx.destination);
+
+  return {
+    input,
+    outputGain,
+    nodes: [input, bandpass, lowpass, outputGain]
+  };
+}
+
+function playRadioTransmission() {
+  if (!tacticalAudioEnabled || !audioCtx || audioCtx.state !== 'running') {
+    return;
+  }
+
+  const startAt = audioCtx.currentTime + 0.01;
+  const firstBurstDuration = 0.28;
+  const burstPause = 0.18;
+  const secondBurstDuration = 0.42;
+  const finalPause = 0.15;
+  const toneDuration = 0.07;
+  const secondBurstStart = startAt + firstBurstDuration + burstPause;
+  const toneStart = secondBurstStart + secondBurstDuration + finalPause;
+  const endAt = toneStart + toneDuration;
+  const chain = createRadioProcessingChain(startAt);
+  const sourceEntries = [];
+  const nodes = [...chain.nodes];
+
+  const addSmoothBurst = (duration, burstStart) => {
+    const source = audioCtx.createBufferSource();
+    const envelope = audioCtx.createGain();
+    const endAt = burstStart + duration;
+    const fadeDuration = 0.02;
+    const staticGain = 0.065;
+    source.buffer = createPinkNoiseBuffer(duration);
+    envelope.gain.setValueAtTime(0, burstStart);
+    envelope.gain.linearRampToValueAtTime(staticGain, burstStart + fadeDuration);
+    envelope.gain.setValueAtTime(staticGain, endAt - fadeDuration);
+    envelope.gain.linearRampToValueAtTime(0, endAt);
+    source.connect(envelope);
+    envelope.connect(chain.input);
+    sourceEntries.push({ source, startAt: burstStart, endAt });
+    nodes.push(source, envelope);
+  };
+
+  addSmoothBurst(firstBurstDuration, startAt);
+  addSmoothBurst(secondBurstDuration, secondBurstStart);
+
+  const tone = audioCtx.createOscillator();
+  const toneGain = audioCtx.createGain();
+  const toneFadeDuration = 0.01;
+  const tonePeakGain = 0.015;
+  tone.type = 'sine';
+  tone.frequency.setValueAtTime(1000, toneStart);
+  toneGain.gain.setValueAtTime(0, toneStart);
+  toneGain.gain.linearRampToValueAtTime(tonePeakGain, toneStart + toneFadeDuration);
+  toneGain.gain.setValueAtTime(tonePeakGain, endAt - toneFadeDuration);
+  toneGain.gain.linearRampToValueAtTime(0, endAt);
+  tone.connect(toneGain);
+  toneGain.connect(chain.input);
+  sourceEntries.push({ source: tone, startAt: toneStart, endAt });
+  nodes.push(tone, toneGain);
+
+  registerRadioSequence(sourceEntries, chain.outputGain, nodes, endAt);
 }
 
 function startAmbientTrack() {
@@ -184,7 +317,15 @@ function fadeOutActiveVoices(duration) {
 
     fadeGainToZero(voice.gain.gain, now, duration);
     voice.endAt = now + duration;
-    voice.source.stop(voice.endAt);
+    if (voice.sources) {
+      voice.sources.forEach(entry => {
+        if (!entry.ended && entry.endAt > now) {
+          entry.source.stop(voice.endAt);
+        }
+      });
+    } else {
+      voice.source.stop(voice.endAt);
+    }
   });
 }
 
@@ -224,11 +365,31 @@ function scheduleNextSonarPulse() {
   }, delay);
 }
 
+function scheduleNextRadioTransmission() {
+  if (!tacticalAudioEnabled) {
+    return;
+  }
+
+  const delay = 20000 + Math.random() * 15000;
+  radioTransmissionTimer = window.setTimeout(() => {
+    radioTransmissionTimer = null;
+    if (!tacticalAudioEnabled) {
+      return;
+    }
+    playRadioTransmission();
+    scheduleNextRadioTransmission();
+  }, delay);
+}
+
 function stopTacticalAudio() {
   tacticalAudioEnabled = false;
   if (sonarTimer !== null) {
     window.clearTimeout(sonarTimer);
     sonarTimer = null;
+  }
+  if (radioTransmissionTimer !== null) {
+    window.clearTimeout(radioTransmissionTimer);
+    radioTransmissionTimer = null;
   }
   fadeOutActiveVoices(0.06);
   stopAmbientTrack(0.25);
@@ -263,6 +424,7 @@ if (audioToggle && !AudioContextConstructor) {
       playTacticalSound('click');
       startAmbientTrack();
       scheduleNextSonarPulse();
+      scheduleNextRadioTransmission();
     } catch (error) {
       stopTacticalAudio();
       audioToggle.textContent = '⚠ ÁUDIO: ERRO';
