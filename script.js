@@ -21,6 +21,7 @@ const audioToggle = document.getElementById('audio-toggle');
 const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
 const soundTargetSelector = 'button, a, [onclick], .btn';
 let audioCtx = null;
+let masterCompressor = null;
 let whiteNoiseBuffer = null;
 let pinkNoiseBuffer = null;
 let tacticalAudioEnabled = false;
@@ -34,6 +35,24 @@ function updateAudioToggle() {
   audioToggle.setAttribute('aria-pressed', String(tacticalAudioEnabled));
   audioToggle.setAttribute('aria-label', tacticalAudioEnabled ? 'Desativar efeitos sonoros' : 'Ativar efeitos sonoros');
   audioToggle.removeAttribute('title');
+}
+
+function initializeMasterCompressor() {
+  if (!audioCtx) {
+    throw new Error('AudioContext must be initialized before the master compressor.');
+  }
+  if (masterCompressor) {
+    return;
+  }
+
+  const now = audioCtx.currentTime;
+  masterCompressor = audioCtx.createDynamicsCompressor();
+  masterCompressor.threshold.setValueAtTime(-18, now);
+  masterCompressor.knee.setValueAtTime(0, now);
+  masterCompressor.ratio.setValueAtTime(20, now);
+  masterCompressor.attack.setValueAtTime(0.003, now);
+  masterCompressor.release.setValueAtTime(0.15, now);
+  masterCompressor.connect(audioCtx.destination);
 }
 
 function schedulePulseEnvelope(gain, startAt, duration, peak, attack) {
@@ -99,7 +118,7 @@ function playFilteredNoise(duration, filterType, frequency, q, peak, startAt) {
 
   noise.connect(filter);
   filter.connect(gain);
-  gain.connect(audioCtx.destination);
+  gain.connect(masterCompressor);
   registerOneShotVoice(noise, gain, [noise, filter, gain], startAt, duration);
 }
 
@@ -124,7 +143,7 @@ function playSinePulse(startFrequency, endFrequency, duration, peak, cutoff, att
   } else {
     oscillator.connect(gain);
   }
-  gain.connect(audioCtx.destination);
+  gain.connect(masterCompressor);
   const nodes = filter ? [oscillator, filter, gain] : [oscillator, gain];
   registerOneShotVoice(oscillator, gain, nodes, startAt, duration);
 }
@@ -201,7 +220,7 @@ function createRadioProcessingChain(startAt) {
   input.connect(bandpass);
   bandpass.connect(lowpass);
   lowpass.connect(outputGain);
-  outputGain.connect(audioCtx.destination);
+  outputGain.connect(masterCompressor);
 
   return {
     input,
@@ -277,16 +296,16 @@ function startAmbientTrack() {
   const masterGain = audioCtx.createGain();
   const oscillators = [];
   const oscillatorGains = [];
-  const frequencies = [55, 82.4];
+  const frequencies = [110, 164.8];
   let remainingOscillators = frequencies.length;
 
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(140, startAt);
+  filter.frequency.setValueAtTime(220, startAt);
   filter.Q.setValueAtTime(0.707, startAt);
   masterGain.gain.setValueAtTime(0, startAt);
   masterGain.gain.linearRampToValueAtTime(1, startAt + 0.6);
   filter.connect(masterGain);
-  masterGain.connect(audioCtx.destination);
+  masterGain.connect(masterCompressor);
 
   frequencies.forEach(frequency => {
     const oscillator = audioCtx.createOscillator();
@@ -447,6 +466,7 @@ if (audioToggle && !AudioContextConstructor) {
         audioCtx = new AudioContextConstructor({ latencyHint: 'playback' });
       }
       initializeNoiseBuffers();
+      initializeMasterCompressor();
       if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
       }
@@ -473,7 +493,8 @@ if (audioToggle && !AudioContextConstructor) {
 }
 
 document.addEventListener('pointerover', event => {
-  if (!tacticalAudioEnabled || event.pointerType !== 'mouse' || !(event.target instanceof Element)) {
+  if (!window.matchMedia('(hover: hover)').matches || !tacticalAudioEnabled ||
+      event.pointerType !== 'mouse' || !(event.target instanceof Element)) {
     return;
   }
 
