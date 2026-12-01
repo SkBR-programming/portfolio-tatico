@@ -1,8 +1,8 @@
 
 const OPERADOR_CONTATOS = {
   github: "https://github.com/SkBR-programming",
-  whatsapp: "https://wa.me/5582993515256",
-  email: "mailto:hello.devsolutions@gmail.com",
+  whatsapp: ["https://wa.me/","5582","99351","5256"].join(""),
+  email: ["mailto:","hello.devsolutions","@","gmail.com"].join(""),
   linkedin: "https://linkedin.com"
 };
 
