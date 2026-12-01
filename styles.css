@@ -366,6 +366,10 @@
        LAYOUT PRINCIPAL EM 3 COLUNAS
        ===================================================================== */
     .main-layout {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr 0.85fr;
+      gap: 20px;
+      align-items: start;
       position: relative;
       min-height: 520px;
     }
@@ -373,14 +377,14 @@
     /* CONTROLE DE EXIBIÇÃO DA GRADE DAS ABAS */
     .tab-content {
       display: none;
-      animation: fadeIn 0.3s ease forwards;
     }
 
     .tab-content.active {
-      display: grid;
-      grid-template-columns: 1fr 1.35fr 0.85fr;
-      gap: 20px;
-      align-items: start;
+      display: contents;
+    }
+
+    .tab-content.active > * {
+      animation: fadeIn 0.3s ease forwards;
     }
 
     @keyframes fadeIn {
@@ -828,7 +832,7 @@
       .class-selector {
         grid-template-columns: repeat(2, 1fr);
       }
-      .tab-content.active {
+      .main-layout {
         grid-template-columns: 1fr;
       }
     }

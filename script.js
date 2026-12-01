@@ -1,3 +1,22 @@
+
+const OPERADOR_CONTATOS = {
+  github: "https://github.com/SkBR-programming",
+  whatsapp: "https://wa.me/5582993515256",
+  email: "mailto:hello.devsolutions@gmail.com",
+  linkedin: "https://linkedin.com"
+};
+
+function updateContactLinks() {
+  document.querySelectorAll('[data-contact]').forEach(link => {
+    const contactUrl = OPERADOR_CONTATOS[link.dataset.contact];
+    if (contactUrl) {
+      link.href = contactUrl;
+    }
+  });
+}
+
+updateContactLinks();
+
 // 1. TROCA INTERATIVA DE CLASSES (ABAS E CORES DO HUD)
     // Variável global para controle do timer da barra de progresso (evita sobreposição)
     let radioSignalInterval = null;
