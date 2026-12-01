@@ -17,36 +17,15 @@
   <!-- OVERLAY CRT SCANLINES -->
   <div class="screen-crt-overlay"></div>
 
-  <!-- FUNDO ANIMADO CINEMATOGRÁFICO COM RADAR E BRASIL -->
+  <!-- FUNDO TÁTICO ASSIMÉTRICO -->
   <div class="tactical-bg">
-    <div class="tactical-grid" id="tactical-grid"></div>
-
-    <!-- Mapa Satélite Vetorial SVG (Contorno Brasil + Ponto Pulsante Maceió) -->
-    <svg class="satellite-radar-layer" viewBox="0 0 800 800" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <circle cx="450" cy="400" r="320" stroke="#00f0ff" stroke-width="1.2" stroke-dasharray="8 8" opacity="0.35"/>
-      <circle cx="450" cy="400" r="210" stroke="#00f0ff" stroke-width="1.5" opacity="0.45"/>
-      <line x1="110" y1="400" x2="790" y2="400" stroke="#00f0ff" stroke-width="1" opacity="0.2"/>
-      <line x1="450" y1="60" x2="450" y2="740" stroke="#00f0ff" stroke-width="1" opacity="0.2"/>
-
-      <!-- Contorno Estilizado da Costa e Fronteira do Brasil -->
-      <path d="M 280,140 L 430,120 L 530,150 L 590,190 L 670,260 L 720,330 L 710,380 L 660,420 
-               L 610,480 L 560,540 L 510,610 L 450,670 L 410,720 L 380,680 L 340,610 
-               L 310,540 L 260,490 L 210,440 L 170,360 L 190,290 L 230,220 Z" 
-            stroke="#00f0ff" stroke-width="2.5" fill="rgba(0, 240, 255, 0.03)" opacity="0.8"/>
-
-      <!-- Ponto Tático Pulsante: MACEIÓ - AL -->
-      <g transform="translate(685, 335)">
-        <circle cx="0" cy="0" r="14" fill="none" stroke="#ff7700" stroke-width="1.8">
-          <animate attributeName="r" values="5;22;5" dur="2.2s" repeatCount="indefinite"/>
-          <animate attributeName="opacity" values="1;0;1" dur="2.2s" repeatCount="indefinite"/>
-        </circle>
-        <circle cx="0" cy="0" r="5" fill="#ff7700"/>
-        <line x1="-12" y1="0" x2="12" y2="0" stroke="#ff7700" stroke-width="1.5"/>
-        <line x1="0" y1="-12" x2="0" y2="12" stroke="#ff7700" stroke-width="1.5"/>
-      </g>
-    </svg>
-
-    <div class="radar-sweep-circle"></div>
+    <div class="maceio-radar-overlay" aria-hidden="true">
+      <div class="radar-sweep"></div>
+      <div class="sonar-ring"></div>
+      <div class="sonar-ring sonar-ring-delayed"></div>
+      <div class="maceio-point"></div>
+      <span class="maceio-label">BASE: MACEIÓ - AL // ATIVO</span>
+    </div>
     <canvas id="embers-canvas"></canvas>
   </div>
 
