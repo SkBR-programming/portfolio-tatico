@@ -21,6 +21,8 @@ const audioToggle = document.getElementById('audio-toggle');
 const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
 const soundTargetSelector = 'button, a, [onclick], .btn';
 let audioCtx = null;
+let whiteNoiseBuffer = null;
+let pinkNoiseBuffer = null;
 let tacticalAudioEnabled = false;
 let ambientTrack = null;
 let sonarTimer = null;
@@ -63,6 +65,7 @@ function registerRadioSequence(sourceEntries, outputGain, nodes, endAt) {
   let remainingSources = sourceEntries.length;
   const finishSource = entry => {
     entry.ended = true;
+    entry.nodes.forEach(node => node.disconnect());
     remainingSources -= 1;
     if (remainingSources === 0) {
       voice.ended = true;
@@ -80,18 +83,15 @@ function registerRadioSequence(sourceEntries, outputGain, nodes, endAt) {
 }
 
 function playFilteredNoise(duration, filterType, frequency, q, peak, startAt) {
-  const frameCount = Math.ceil(audioCtx.sampleRate * duration);
-  const noiseBuffer = audioCtx.createBuffer(1, frameCount, audioCtx.sampleRate);
-  const samples = noiseBuffer.getChannelData(0);
-  for (let i = 0; i < frameCount; i++) {
-    samples[i] = Math.random() * 2 - 1;
+  if (!whiteNoiseBuffer) {
+    throw new Error('White noise buffer has not been initialized.');
   }
 
   const noise = audioCtx.createBufferSource();
   const filter = audioCtx.createBiquadFilter();
   const gain = audioCtx.createGain();
 
-  noise.buffer = noiseBuffer;
+  noise.buffer = whiteNoiseBuffer;
   filter.type = filterType;
   filter.frequency.setValueAtTime(frequency, startAt);
   filter.Q.setValueAtTime(q, startAt);
@@ -149,10 +149,19 @@ function playTacticalSound(type) {
   playFilteredNoise(0.025, 'lowpass', 500, 0.707, 0.04, startAt);
 }
 
-function createPinkNoiseBuffer(duration) {
-  const frameCount = Math.max(1, Math.ceil(audioCtx.sampleRate * duration));
-  const buffer = audioCtx.createBuffer(1, frameCount, audioCtx.sampleRate);
-  const samples = buffer.getChannelData(0);
+function initializeNoiseBuffers() {
+  if (!audioCtx) {
+    throw new Error('AudioContext must be initialized before noise buffers.');
+  }
+  if (whiteNoiseBuffer && pinkNoiseBuffer) {
+    return;
+  }
+
+  const frameCount = Math.ceil(audioCtx.sampleRate);
+  whiteNoiseBuffer = audioCtx.createBuffer(1, frameCount, audioCtx.sampleRate);
+  pinkNoiseBuffer = audioCtx.createBuffer(1, frameCount, audioCtx.sampleRate);
+  const whiteSamples = whiteNoiseBuffer.getChannelData(0);
+  const pinkSamples = pinkNoiseBuffer.getChannelData(0);
   let b0 = 0;
   let b1 = 0;
   let b2 = 0;
@@ -163,17 +172,16 @@ function createPinkNoiseBuffer(duration) {
 
   for (let i = 0; i < frameCount; i++) {
     const white = Math.random() * 2 - 1;
+    whiteSamples[i] = white;
     b0 = 0.99886 * b0 + white * 0.0555179;
     b1 = 0.99332 * b1 + white * 0.0750759;
     b2 = 0.969 * b2 + white * 0.153852;
     b3 = 0.8665 * b3 + white * 0.3104856;
     b4 = 0.55 * b4 + white * 0.5329522;
     b5 = -0.7616 * b5 - white * 0.016898;
-    samples[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+    pinkSamples[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
     b6 = white * 0.115926;
   }
-
-  return buffer;
 }
 
 function createRadioProcessingChain(startAt) {
@@ -221,20 +229,22 @@ function playRadioTransmission() {
   const nodes = [...chain.nodes];
 
   const addSmoothBurst = (duration, burstStart) => {
+    if (!pinkNoiseBuffer) {
+      throw new Error('Pink noise buffer has not been initialized.');
+    }
     const source = audioCtx.createBufferSource();
     const envelope = audioCtx.createGain();
     const endAt = burstStart + duration;
     const fadeDuration = 0.02;
     const staticGain = 0.065;
-    source.buffer = createPinkNoiseBuffer(duration);
+    source.buffer = pinkNoiseBuffer;
     envelope.gain.setValueAtTime(0, burstStart);
     envelope.gain.linearRampToValueAtTime(staticGain, burstStart + fadeDuration);
     envelope.gain.setValueAtTime(staticGain, endAt - fadeDuration);
     envelope.gain.linearRampToValueAtTime(0, endAt);
     source.connect(envelope);
     envelope.connect(chain.input);
-    sourceEntries.push({ source, startAt: burstStart, endAt });
-    nodes.push(source, envelope);
+    sourceEntries.push({ source, startAt: burstStart, endAt, nodes: [source, envelope] });
   };
 
   addSmoothBurst(firstBurstDuration, startAt);
@@ -252,8 +262,7 @@ function playRadioTransmission() {
   toneGain.gain.linearRampToValueAtTime(0, endAt);
   tone.connect(toneGain);
   toneGain.connect(chain.input);
-  sourceEntries.push({ source: tone, startAt: toneStart, endAt });
-  nodes.push(tone, toneGain);
+  sourceEntries.push({ source: tone, startAt: toneStart, endAt, nodes: [tone, toneGain] });
 
   registerRadioSequence(sourceEntries, chain.outputGain, nodes, endAt);
 }
@@ -268,6 +277,8 @@ function startAmbientTrack() {
   const masterGain = audioCtx.createGain();
   const oscillators = [];
   const oscillatorGains = [];
+  const frequencies = [55, 82.4];
+  let remainingOscillators = frequencies.length;
 
   filter.type = 'lowpass';
   filter.frequency.setValueAtTime(140, startAt);
@@ -277,7 +288,7 @@ function startAmbientTrack() {
   filter.connect(masterGain);
   masterGain.connect(audioCtx.destination);
 
-  [55, 82.4].forEach(frequency => {
+  frequencies.forEach(frequency => {
     const oscillator = audioCtx.createOscillator();
     const oscillatorGain = audioCtx.createGain();
     oscillator.type = 'sine';
@@ -285,6 +296,15 @@ function startAmbientTrack() {
     oscillatorGain.gain.setValueAtTime(0.06, startAt);
     oscillator.connect(oscillatorGain);
     oscillatorGain.connect(filter);
+    oscillator.addEventListener('ended', () => {
+      oscillator.disconnect();
+      oscillatorGain.disconnect();
+      remainingOscillators -= 1;
+      if (remainingOscillators === 0) {
+        filter.disconnect();
+        masterGain.disconnect();
+      }
+    }, { once: true });
     oscillator.start(startAt);
     oscillators.push(oscillator);
     oscillatorGains.push(oscillatorGain);
@@ -292,6 +312,19 @@ function startAmbientTrack() {
 
   ambientTrack = { filter, masterGain, oscillators, oscillatorGains };
 }
+
+function handleAudioVisibilityChange() {
+  if (!audioCtx || !tacticalAudioEnabled) {
+    return;
+  }
+
+  const visibilityAction = document.hidden ? audioCtx.suspend() : audioCtx.resume();
+  visibilityAction.catch(error => {
+    console.error('Falha ao sincronizar o áudio com a visibilidade da página:', error);
+  });
+}
+
+document.addEventListener('visibilitychange', handleAudioVisibilityChange);
 
 function fadeGainToZero(gainParam, now, duration) {
   if (typeof gainParam.cancelAndHoldAtTime === 'function') {
@@ -411,8 +444,9 @@ if (audioToggle && !AudioContextConstructor) {
     audioToggle.disabled = true;
     try {
       if (!audioCtx) {
-        audioCtx = new AudioContextConstructor();
+        audioCtx = new AudioContextConstructor({ latencyHint: 'playback' });
       }
+      initializeNoiseBuffers();
       if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
       }
