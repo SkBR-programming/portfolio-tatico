@@ -105,8 +105,8 @@
       top: min(39.43vh, calc(50vh - 5.9vw));
       right: max(0px, min(calc(50vw - 80.4vh), 5.16vw));
       z-index: 1;
-      width: 100px;
-      height: 100px;
+      width: 0;
+      height: 0;
     }
 
     .radar-sweep {
