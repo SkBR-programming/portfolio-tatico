@@ -265,6 +265,37 @@
       align-items: center;
     }
 
+    .audio-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 12px;
+      border: 1px solid var(--border-color);
+      background: rgba(6, 11, 18, 0.8);
+      color: var(--accent-secondary);
+      font: 0.8rem var(--font-mono);
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%);
+    }
+
+    .audio-toggle:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: #ffffff;
+      box-shadow: 0 0 12px var(--accent-glow);
+    }
+
+    .audio-toggle:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+
+    .audio-toggle:disabled {
+      cursor: not-allowed;
+      opacity: 0.65;
+    }
+
     .pill {
       font-family: var(--font-mono);
       font-size: 0.8rem;
