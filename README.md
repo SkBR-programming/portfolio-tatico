@@ -18,4 +18,4 @@ O projeto é puramente **front-end estático** (sem back-end, banco de dados ou 
 Sigo conciliando meus estudos em desenvolvimento web e outras áreas técnicas com a criação de novos projetos práticos para expandir meu portfólio.
 
 ---
-🔗 **Acesse online:** [skbrprogramming.github.io/portfolio-tatico](https://skbrprogramming.github.io/portfolio-tatico/)
+🔗 **Acesse online:** [skbr-programming.github.io/portfolio-tatico](https://skbr-programming.github.io/portfolio-tatico/)
