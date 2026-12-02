@@ -155,7 +155,7 @@ function playTacticalSound(type) {
 
   const startAt = audioCtx.currentTime;
   if (type === 'hover') {
-    playSinePulse(110, 55, 0.025, 0.08, 300, 0.003, startAt);
+    playSinePulse(110, 55, 0.025, 0.20, 300, 0.003, startAt);
     return;
   }
 
