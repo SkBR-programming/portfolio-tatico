@@ -282,7 +282,11 @@ function startAmbientTrack() {
     const oscillatorGain = audioCtx.createGain();
     oscillator.type = 'sine';
     oscillator.frequency.setValueAtTime(frequency, startAt);
+<<<<<<< HEAD
     oscillatorGain.gain.setValueAtTime(0.04, startAt);
+=======
+    oscillatorGain.gain.setValueAtTime(0.02, startAt);
+>>>>>>> 57233c1f78b040f3566535b9d5873b0bc5427df5
     oscillator.connect(oscillatorGain);
     oscillatorGain.connect(filter);
     oscillator.start(startAt);
